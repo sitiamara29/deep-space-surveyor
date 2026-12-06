@@ -1,79 +1,75 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
+// Staged screenshot autopilot for Aether Survey (?shot=start|play|end).
+import { STEP, SHIP, MAP } from './config.js';
+import { EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
+const PLAY_SECONDS = 28;
 const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
-  }
-  return Infinity;
-}
-
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
-}
 
 /**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
+ * Autopilot for screenshot rendering: steers the ship toward the nearest un-surveyed planet,
+ * applies thruster when facing it, and automatically triggers survey when close.
  */
+function autopilot(state) {
+  const player = state.player;
+  let target = null;
+  let minDist = Infinity;
+
+  for (let i = 0; i < state.planets.length; i++) {
+    const p = state.planets[i];
+    if (p.surveyed) continue;
+    const dist = Math.hypot(p.x - player.x, p.y - player.y);
+    if (dist < minDist) {
+      minDist = dist;
+      target = p;
+    }
+  }
+
+  let left = false;
+  let right = false;
+  let thrust = false;
+  let scan = false;
+
+  if (target) {
+    const angleToTarget = Math.atan2(target.y - player.y, target.x - player.x);
+    let diff = angleToTarget - player.angle;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+
+    if (diff > 0.08) right = true;
+    else if (diff < -0.08) left = true;
+
+    if (Math.abs(diff) < 0.6 && minDist > 120) {
+      thrust = true;
+    }
+
+    if (minDist < target.radius + SHIP.scanRange) {
+      scan = true;
+    }
+  }
+
+  return { left, right, thrust, scan };
+}
+
 export function stageShot(name, world) {
   world.reset();
   if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
+    for (let i = 0; i < START_SECONDS / STEP; i++) {
+      world.step(STEP, { left: false, right: false, thrust: false, scan: false });
+    }
     return { screen: SCREEN_TITLE, best: 0 };
   }
+
   const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
+  for (let i = 0; i < limit / STEP; i++) {
+    const controls = autopilot(world.state);
+    const events = world.step(STEP, controls);
+    if (name === 'end' && (events & EVENT_OVER || world.state.player.fuel <= 0)) {
+      break;
+    }
   }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+
+  const over = name === 'end' || world.state.player.fuel <= 0;
+  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.surveyCount };
 }

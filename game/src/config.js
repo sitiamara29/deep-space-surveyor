@@ -1,61 +1,30 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Game configuration and constants for Aether Survey: Deep Space Odyssey.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const MAP = {
+  width: 4800,
+  height: 3600
+};
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+export const SHIP = {
+  radius: 14,
+  maxSpeed: 380,
+  thrust: 320,
+  friction: 0.985,
+  rotationSpeed: Math.PI * 1.8,
+  maxFuel: 100,
+  fuelBurnRate: 3.2, // fuel units per second of active thrust
+  scanRange: 85,     // proximity distance to scan/land on planet
+  scanHoldTime: 1.2  // seconds required holding scan key/click
+};
+
+export const PLANET_TYPES = [
+  { type: 'Terrestrial', color: '#4a90e2', ring: false, minMinerals: 20, maxMinerals: 45, desc: 'Lush world with stable atmosphere and rich mineral crust.' },
+  { type: 'Gas Giant', color: '#e28743', ring: true, minMinerals: 35, maxMinerals: 70, desc: 'Massive atmospheric titan swirling with heavy hydrogen isotopes.' },
+  { type: 'Ice World', color: '#a0e7e5', ring: false, minMinerals: 15, maxMinerals: 30, desc: 'Frozen sphere of cryo-minerals and ancient subsurface oceans.' },
+  { type: 'Volcanic', color: '#d9534f', ring: false, minMinerals: 40, maxMinerals: 90, desc: 'Magma-scourged crust rich in rare heavy elements and thermal energy.' },
+  { type: 'Derelict Ship', color: '#f0ad4e', ring: false, minMinerals: 50, maxMinerals: 100, desc: 'Abandoned deep-space vessel containing intact cargo holds and data logs.' },
+  { type: 'Crystal Remnant', color: '#b19cd9', ring: true, minMinerals: 45, maxMinerals: 85, desc: 'Anomalous crystalline matrix resonating with exotic energy signatures.' }
+];
+
 export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
-};
-
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
-};
-
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const BEST_KEY = 'aether_survey_best_surveyed';

@@ -2,11 +2,9 @@
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// judge reads, with the vendored make.fun library.
+//
+// Aether Survey: Deep Space Odyssey is an exploration game where the player pilots a deep space probe to navigate an uncharted star system, manage ship fuel, and scan diverse planets and derelict structures. The game ends when the ship runs out of fuel, terminating the expedition and displaying the final survey count and score.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -22,10 +20,26 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+function countFiles(dir: string): number {
+  let count = 0;
+  if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    for (const e of readdirSync(cur, { withFileTypes: true })) {
+      const p = join(cur, e.name);
+      if (e.isDirectory()) stack.push(p);
+      else if (e.isFile()) count++;
+    }
+  }
+  return count;
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+console.log(`Packed ${countFiles(join(here, 'game'))} game files and ${countFiles(join(here, 'screenshots'))} screenshots to ${out}`);
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -38,20 +52,20 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+
 try {
   writeFileSync(
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
 } catch (err) {
-  if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
-  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
-  console.error(refusalReport(out, 'game', caps, err));
-  process.exitCode = 1;
+  if (err instanceof DossierError) {
+    // The scorer keeps a run's output from you, so a local run (above) is where you read this before you submit.
+    console.error(refusalReport(out, 'game', caps, err));
+    process.exit(1);
+  }
+  throw err;
 }
-
-// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
